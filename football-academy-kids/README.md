@@ -3,7 +3,7 @@
 PWA in italiano per insegnare il calcio ai bambini dai 6 ai 12 anni: regole, campo, ruoli, tecnica, tattica, formati giovanili e fair play.
 
 ## Funzionalità
-- **Percorso formativo**: 10 moduli, 29 lezioni con schede animate, lettura vocale e quiz finale.
+- **Percorso formativo**: 10 moduli, 32 lezioni con schede animate, lettura vocale e quiz finale.
 - **Campo interattivo (Lavagna tattica)**: calcio a 5/7/9/11, moduli, trascinamento giocatori, corse disegnate, passaggi animati con intercetti, linea del fuorigioco.
 - **8 minigiochi** con situazioni generate proceduralmente e difficoltà adattiva: posizione, passaggio, fuorigioco, smarcamento, portiere, organizzazione squadra, falli, simulazione di partita.
 - **Allenamento pratico**: 14 esercizi reali filtrabili per età, difficoltà e obiettivo, con animazione, istruzioni vocali passo-passo, timer e indicazioni di sicurezza.
