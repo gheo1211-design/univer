@@ -33,7 +33,7 @@ interface PitchProps {
 export function Pitch({ format = 11, zoom = 'full', children, svgRef, className = '', onPointerDown, showOffsideZone, label }: PitchProps) {
   const f = FIELDS[format];
   const vb = viewBox(f, zoom);
-  const unit = vb.w * 0.019;
+  const unit = vb.w * (zoom === "full" ? 0.025 : 0.021);
   const L = f.length;
   const W = f.width;
   const cy = W / 2;
