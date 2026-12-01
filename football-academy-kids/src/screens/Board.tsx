@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Arrow, Ball, OffsideLine, Pitch, Token, useBallFlight, useFieldDrag } from '../components/Pitch';
 import { Btn, Chip, Panel, SpeakBtn, TopBar } from '../components/ui';
 import { FORMATIONS } from '../data/games';
-import { checkOffside, clamp, dist, FIELDS, laneBlocker, lerpPt, type FormatId, type Pt } from '../lib/field';
+import { checkOffside, clamp, dist, evaluateShot, FIELDS, laneBlocker, lerpPt, type FormatId, type Pt } from '../lib/field';
 import { sfx } from '../lib/sound';
 import { useStore } from '../lib/store';
 
@@ -28,7 +28,7 @@ function lineup(format: FormatId, fi: number, withOpp: boolean): P[] {
 const HELP: Record<Mode, string> = {
   move: 'Trascina i giocatori dove vuoi sul campo.',
   run: 'Trascina partendo da un giocatore per disegnare la sua corsa. Poi premi Gioca!',
-  pass: 'Tocca un giocatore per passargli il pallone. Attento agli avversari in mezzo!',
+  pass: 'Tocca un giocatore per passargli il pallone, oppure premi Tira! per calciare in porta.',
 };
 
 export function BoardScreen() {
@@ -42,6 +42,7 @@ export function BoardScreen() {
   const [showOffside, setShowOffside] = useState(false);
   const [msg, setMsg] = useState(HELP.pass);
   const [anim, setAnim] = useState<number | null>(null);
+  const [score, setScore] = useState({ home: 0, away: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
   const { startDrag } = useFieldDrag(svgRef);
   const { fly, flightPos, clear } = useBallFlight();
@@ -57,6 +58,7 @@ export function BoardScreen() {
 
   const reset = (fm = format, f = fi, opp = withOpp) => {
     setPlayers(lineup(fm, f, opp));
+    setScore({ home: 0, away: 0 });
     setHolder(Math.min(4, FORMATIONS[fm][f].attack.length - 1));
     clear();
     setMsg(HELP[mode]);
@@ -91,6 +93,39 @@ export function BoardScreen() {
         sfx('whistle');
       } else setMsg(`Passaggio riuscito al ${players[to].label}! ${players[to].team === players[holder].team ? '' : 'Ma… era un avversario! 😅'}`);
       setHolder(to);
+    }
+    clear();
+  };
+
+  const shoot = async () => {
+    const h = players[holder];
+    if (!h || flightPos || anim !== null) return;
+    touch();
+    const opp = players.map((p, i) => ({ p, i })).filter(({ p }) => p.team !== h.team);
+    const res = evaluateShot(h.pos, h.team === 'home', opp.map(({ p }) => ({ pos: p.pos, gk: p.gk })), field);
+    sfx('kick');
+    const d = dist(h.pos, res.stopAt);
+    await fly([h.pos, res.stopAt], Math.max(300, d * 14));
+    if (res.outcome === 'goal') {
+      sfx('win');
+      setScore((sc) => ({ ...sc, [h.team]: sc[h.team] + 1 }));
+      // Dopo il gol riparte la squadra che l'ha subito, dal giocatore più vicino al centro.
+      const centre: Pt = [field.length / 2, field.width / 2];
+      const restart = players
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => p.team !== h.team)
+        .sort((a, b) => dist(a.p.pos, centre) - dist(b.p.pos, centre))[0];
+      setMsg(`GOOOL dei ${h.team === 'home' ? 'blu' : 'rossi'}! Tiro del ${h.label} sul palo lontano dal portiere.${restart ? ' Ora riparte l’altra squadra.' : ''}`);
+      if (restart) setHolder(restart.i);
+    } else {
+      sfx('ko');
+      const by = opp[res.by ?? 0];
+      setHolder(by.i);
+      setMsg(
+        res.outcome === 'saved'
+          ? `Tiro dei ${h.team === 'home' ? 'blu' : 'rossi'} parato dal portiere! ${d > field.length * 0.3 ? 'Da lontano è difficile: avvicinati alla porta prima di tirare.' : 'Prova a tirare da una posizione più centrale.'}`
+          : `Tiro dei ${h.team === 'home' ? 'blu' : 'rossi'} respinto dal ${by.p.label} ${by.p.team === 'home' ? 'blu' : 'rosso'}: c’era un avversario sulla traiettoria. Cerca uno spazio libero per tirare.`,
+      );
     }
     clear();
   };
@@ -190,7 +225,12 @@ export function BoardScreen() {
           <Ball pos={ballPos} />
         </Pitch>
       </div>
-      <Panel className="mt-3 p-3 font-bold text-center min-h-12">{msg}</Panel>
+      <Panel className="mt-3 p-3 flex items-center gap-3">
+        <div className="shrink-0 rounded-xl bg-black/30 px-3 py-1 font-black tabular-nums text-lg" aria-label={`Punteggio: blu ${score.home}, rossi ${score.away}`}>
+          <span className="text-sky-300">{score.home}</span> – <span className="text-rose-300">{score.away}</span>
+        </div>
+        <div className="flex-1 font-bold text-center">{msg}</div>
+      </Panel>
       <div className="grid grid-cols-3 gap-2 mt-3">
         {(
           [
@@ -211,7 +251,10 @@ export function BoardScreen() {
           </Btn>
         ))}
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
+        <Btn variant="orange" className="col-span-2 sm:col-span-1" onClick={shoot}>
+          🥅 Tira!
+        </Btn>
         <Btn variant="blue" onClick={play}>
           ▶ Gioca
         </Btn>

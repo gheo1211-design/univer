@@ -59,3 +59,21 @@ describe('portiere', () => {
     expect(keeperPositionScore([16, 20], [1, 40], f11, false).angleRatio).toBeGreaterThan(1);
   });
 });
+
+import { evaluateShot } from '../lib/field';
+describe('tiro in porta', () => {
+  const gk = { pos: [103.5, 34] as [number, number], gk: true };
+  it('tiro vicino all’angolo lontano = gol', () => {
+    expect(evaluateShot([93, 34], true, [gk], f11).outcome).toBe('goal');
+  });
+  it('tiro da lontanissimo = parato', () => {
+    expect(evaluateShot([50, 34], true, [gk], f11).outcome).toBe('saved');
+  });
+  it('difensore sulla traiettoria = respinto', () => {
+    const r = evaluateShot([85, 34], true, [gk, { pos: [94, 33], gk: false }], f11);
+    expect(r).toMatchObject({ outcome: 'blocked', by: 1 });
+  });
+  it('mira all’angolo opposto al portiere', () => {
+    expect(evaluateShot([93, 34], true, [{ pos: [104, 36], gk: true }], f11).target[1]).toBeLessThan(34);
+  });
+});
